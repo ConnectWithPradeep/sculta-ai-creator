@@ -1,0 +1,12 @@
+{
+  "name": "sculta-ai-studio",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": ["frontend", "backend"],
+  "scripts": {
+    "dev": "concurrently -k \"npm:dev --workspace=backend\" \"npm:dev --workspace=frontend\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
