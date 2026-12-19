@@ -6,7 +6,10 @@ import { createModel } from "./sculta.js";
 
 const app = express();
 app.use(cors({
-  origin: "https://9e5a1ee7.sculta-ai-creator.pages.dev"
+  origin: [
+    "https://549e540e.sculta-ai-creator.pages.dev",
+    "https://9e5a1ee7.sculta-ai-creator.pages.dev"
+  ]
 }));
 app.use(express.json({ limit: "12kb" }));
 
