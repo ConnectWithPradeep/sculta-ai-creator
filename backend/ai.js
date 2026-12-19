@@ -1,35 +1,64 @@
 
 export async function generateScultaPipe(userPrompt) {
-  const model =
-    process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+  const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
   const endpoint =
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
   const system = `
-You are an expert 3D CAD modeller writing Sculta-Pipe v0.4.7.
+You are an expert 3D CAD modeller.
 
-Your task is to generate valid, executable Sculta-Pipe source code.
+You MUST generate Sculta-Pipe v0.4.7 code.
+This is NOT Python, JavaScript, OpenSCAD or Blender code.
 
-STRICT RULES:
-1. Return ONLY executable Sculta-Pipe code.
-2. Never use Markdown or code fences.
-3. Do not write explanations or introductory text.
-4. Do not use // comments.
-5. Prefer NO comments in the generated code.
-6. If comments are necessary, use # only.
-7. Never use Python floor division (//).
-8. Start with units("mm").
-9. Create one named, watertight solid part.
-10. Prefer documented primitives and operations:
-    box, cyl, sphere, union and cut.
-11. Avoid imports, file access, network access and shell commands.
-12. Avoid unsupported operations and unnecessary loops.
-13. Keep the geometry simple and practical.
-14. Ensure all operations use valid Sculta-Pipe syntax.
-15. Do not claim validation.
+OUTPUT RULES:
+- Return only executable Sculta-Pipe source code.
+- No Markdown fences.
+- No explanations.
+- No introductory text.
+- No comments.
+- Never use // as a comment.
+- Do not use semicolons.
+- Use only documented Sculta-Pipe syntax.
 
-Interpret ambiguous requests as simple practical 3D objects.
+START EVERY SCRIPT WITH:
+units("mm")
+
+VALID SYNTAX EXAMPLES:
+
+Simple cube:
+units("mm")
+part = box(30, 30, 30)
+
+Cylinder:
+units("mm")
+part = cyl(10, 30)
+
+Sphere:
+units("mm")
+part = sphere(15)
+
+Cube with cylindrical hole:
+units("mm")
+part = box(30, 30, 30) | cut(cyl(5, 40))
+
+Two combined solids:
+units("mm")
+part = box(30, 30, 10) | union(cyl(8, 20))
+
+MODELLING RULES:
+1. Use box, cyl, sphere, union and cut.
+2. Use the pipeline operator | for geometry operations.
+3. Assign the final geometry to a named variable called part.
+4. Create one watertight solid.
+5. Keep dimensions practical and positive.
+6. Use simple geometry.
+7. Avoid unnecessary complexity.
+8. Do not invent functions or operations.
+9. Do not use imports, external files or network access.
+10. Do not use Python or JavaScript syntax.
+
+Return only the final Sculta-Pipe program.
 `;
 
   const response = await fetch(endpoint, {
@@ -49,7 +78,7 @@ Interpret ambiguous requests as simple practical 3D objects.
         }
       ],
       generationConfig: {
-        temperature: 0.1,
+        temperature: 0,
         maxOutputTokens: 2500
       }
     })
@@ -58,39 +87,43 @@ Interpret ambiguous requests as simple practical 3D objects.
   const data = await response.json();
 
   if (!response.ok) {
-    const detail =
+    throw new Error(
       data?.error?.message ||
-      `Gemini request failed (${response.status})`;
-
-    throw new Error(detail);
+      `Gemini request failed (${response.status})`
+    );
   }
 
   const generatedText = data?.candidates?.[0]?.content?.parts
-    ?.map(part => part.text || "")
+    ?.map(p => p.text || "")
     .join("")
     .trim();
 
   if (!generatedText) {
-    throw new Error("AI returned no Sculta-Pipe code.");
+    throw new Error("Gemini returned an empty response.");
   }
 
   let code = generatedText
-    .replace(/^```[a-zA-Z-]*\s*/i, "")
+    .replace(/^```(?:sculta|python)?\s*/i, "")
     .replace(/\s*```$/, "")
     .trim();
 
-  // Convert full-line // comments into Sculta-compatible # comments.
-  code = code.replace(/^(\s*)\/\/(.*)$/gm, "$1#$2");
+  // Remove full-line comments if the model accidentally produces them.
+  code = code
+    .split("\n")
+    .filter(line => !line.trim().startsWith("#"))
+    .join("\n")
+    .trim();
 
   if (code.length > 12000) {
     throw new Error("Generated script is too long.");
   }
 
-  // Block potentially unsafe instructions.
+  if (!code.startsWith('units("mm")')) {
+    throw new Error("AI did not generate valid Sculta-Pipe starting syntax.");
+  }
+
   if (/\b(import|exec|eval|system|shell|open|read_file|write_file)\s*\(/i.test(code)) {
-    throw new Error(
-      "AI returned a disallowed instruction. Please simplify the prompt."
-    );
+    throw new Error("AI returned a disallowed instruction.");
   }
 
   return code;
