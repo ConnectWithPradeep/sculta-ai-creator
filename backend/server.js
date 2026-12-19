@@ -5,7 +5,9 @@ import { generateScultaPipe } from "./ai.js";
 import { createModel } from "./sculta.js";
 
 const app = express();
-app.use(cors({ origin: "http://localhost:5173" }));
+app.use(cors({
+  origin: "https://9e5a1ee7.sculta-ai-creator.pages.dev"
+}));
 app.use(express.json({ limit: "12kb" }));
 
 app.get("/api/health", (_req, res) => {
